@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const scripts=[...html.matchAll(/<script defer src="\/(modules\/[^\"]+)"/g)].map(m=>m[1]);
+const sources=scripts.map(s=>fs.readFileSync(new URL(s,import.meta.url),'utf8'));
+for(let i=0;i<scripts.length;i++)test('syntax: '+scripts[i],()=>new vm.Script(sources[i]));
+const src=sources.join('\n');
+test('combined classic scope parses',()=>new vm.Script(src));
+for(const name of ['esc','token','api','nav','footer','layout','home','programmes','programme','about','admissions','login','eligibility','assistant','sendChat','applicant','createApp','demoPay','logout','toggleMenu','router','securityPage'])test('retained entry: '+name,()=>assert.match(src,new RegExp(`(?:function\\s+${name}\\b|const\\s+${name}\\s*=)`)));
+test('escaping actual behavior',()=>{const core=sources[0];const ctx=vm.createContext({window:{},document:{getElementById:()=>null}});new vm.Script(core+'\nglobalThis.result=esc(`<script>&"`);').runInContext(ctx);assert.equal(ctx.result,'&lt;script&gt;&amp;&quot;');});
+test('brand',()=>{assert.match(html,/<title>Arya University — AI-Enabled University Platform<\/title>/);assert.match(src,/Arya Admission AI/);});
+test('locale dictionaries align with keys',()=>{const s=sources.at(-1);const prefix=s.slice(0,s.indexOf('let uiLocale'));const extra=s.slice(s.indexOf('const extraKeys'),s.indexOf('applyLocale();',s.indexOf('const extraKeys')));const ctx=vm.createContext({});new vm.Script(prefix+extra+s.slice(s.indexOf('localeNames.de='),s.indexOf("for(const code of ['de','ja'])"))+';globalThis.valid=Object.values(uiTranslations).every(x=>x.length===uiKeys.length);').runInContext(ctx);assert.equal(ctx.valid,true);});
+test('mobile navigation mirrors desktop destinations',()=>assert.match(src,/mobile\.innerHTML = document\.querySelector\('\.links'\)\.innerHTML/));

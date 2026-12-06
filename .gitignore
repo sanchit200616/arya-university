@@ -1,0 +1,103 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+!.env.docker.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+secrets/
+
+# Python environments, caches and test artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Local databases, dumps, logs and runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+*.log
+logs/
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+
+# Node / browser test output / generated frontend build
+node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+playwright-report/
+test-results/
+
+# Generated verification reports
+test-reports/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Additional database and credential protection
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sql
+!**/migrations/**/*.sql
+*.bak
+*.backup
+*.old
+*.kdbx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
+credentials.json
+service-account*.json
+# Internal development documentation
+/BRANDING_VALIDATION.md
+/FINAL_UPGRADE_STATUS.md
+/GLOBAL_UPGRADE_STATUS.md
+/PROJECT_SCOPE.md
+/PUBLIC_RELEASE_NOTES.md
+/RELEASE_AUDIT.md
+/UI_REFRESH.md
+/VERSION.md
+/SECURITY.md
+
+# Internal technical reports
+/docs/SECURITY_POSTURE.md
+/docs/TEST_COVERAGE_MATRIX.md
+/docs/V*_MIGRATION.md
+/docs/V*_VALIDATION.md
+/docs/evidence/
+
+# Internal technical reports
+/docs/SECURITY_POSTURE.md
+/docs/TEST_COVERAGE_MATRIX.md
+/docs/V*_MIGRATION.md
+/docs/V*_VALIDATION.md
+/docs/evidence/

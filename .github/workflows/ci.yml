@@ -1,0 +1,250 @@
+name: Arya University CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests and migration smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      ENVIRONMENT: testing
+      DATABASE_URL: sqlite:///./ci-test.db
+      AUTO_CREATE_SCHEMA: "true"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - run: python -m pip install --upgrade pip
+
+      - run: python -m pip install -r requirements.txt
+
+      - run: python -m pip check
+
+      - run: python -m compileall -q app migrations
+
+      - name: Run complete backend regression
+        run: python -m pytest tests -q --tb=short
+
+      - name: Verify Alembic migration chain on a clean database
+        env:
+          DATABASE_URL: sqlite:///./migration-smoke.db
+          AUTO_CREATE_SCHEMA: "false"
+        run: alembic upgrade head
+
+  frontend:
+    name: Frontend contract tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - run: node --check app.js
+
+      - run: npm test
+
+      - run: npm run build
+
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=high
+
+  repository-hygiene:
+    name: Repository secret hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  browser-e2e:
+    name: Cross-browser end-to-end journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    needs:
+      - backend
+      - frontend
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: python -m pip install -r ../backend/requirements.txt
+
+      - run: npm ci
+
+      - name: Install all required browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run all browser projects
+        run: npm run test:e2e
+
+      - name: Upload Playwright report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arya-university-playwright-e2e-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  postgres-integration:
+    name: PostgreSQL migration and readiness smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_DB: arya_university_demo_ci
+          POSTGRES_USER: arya_university_demo_ci
+          POSTGRES_PASSWORD: ci-only-password
+
+        ports:
+          - "5432:5432"
+
+        options: >-
+          --health-cmd "pg_isready -U arya_university_demo_ci -d arya_university_demo_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      ENVIRONMENT: testing
+      DATABASE_URL: postgresql+psycopg://arya_university_demo_ci:ci-only-password@localhost:5432/arya_university_demo_ci
+      AUTO_CREATE_SCHEMA: "false"
+      DEMO_PAYMENT_MODE: "true"
+      AI_PROVIDER: mock
+      AI_SEMANTIC_RETRIEVAL_ENABLED: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - run: python -m pip install --upgrade pip
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Apply PostgreSQL migrations
+        run: alembic upgrade head
+
+      - name: Verify database connectivity
+        run: |
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+
+          with engine.connect() as connection:
+              assert connection.execute(text("SELECT 1")).scalar() == 1
+
+          engine.dispose()
+          PY
+
+      - name: Verify application startup and readiness
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+
+          with TestClient(app) as client:
+              response = client.get("/readyz")
+              assert response.status_code == 200, response.text
+              assert response.json()["status"] == "ready"
+          PY
+
+  static-security:
+    name: Static security and dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --upgrade pip bandit pip-audit
+
+      - name: Static Python security analysis
+        run: bandit -q -r backend/app
+
+      - name: Python dependency vulnerability audit
+        run: pip-audit -r backend/requirements.txt

@@ -1,0 +1,3 @@
+import {test,expect} from '@playwright/test';
+test('locale persists and Arabic uses RTL',async({page})=>{await page.goto('/');await page.getByLabel('Website language').selectOption('ar');await expect(page.locator('html')).toHaveAttribute('dir','rtl');await page.reload();await expect(page.getByLabel('Website language')).toHaveValue('ar');await page.getByLabel('Website language').selectOption('en');await expect(page.locator('html')).toHaveAttribute('dir','ltr');});
+test('security page requires authentication',async({page})=>{await page.goto('/#/security');await expect(page).toHaveURL(/#\/login/);await expect(page.locator('#otp')).toBeVisible();});
