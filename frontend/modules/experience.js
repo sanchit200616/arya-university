@@ -20,9 +20,10 @@ function enhanceExperience(){
   button('Stop reading',()=>window.speechSynthesis?.cancel());tools.append(status);form.after(tools);
  }
  if(/^#\/?programmes\/?$/.test(location.hash)&&!document.getElementById('interestFinder')){
-  const target=app.querySelector('.wrap');if(!target)return;
+  const target = app.querySelector('#programmes');
+if (!target) return;
   const panel=document.createElement('section');panel.id='interestFinder';panel.className='card experience-panel';panel.innerHTML='<h2>Find your academic pathway</h2><p>Explore by interest, then check official demo eligibility. Do not enter personal information.</p><form><label>Academic interest <input required minlength="2" maxlength="160" placeholder="e.g. software engineering"></label><button class="btn primary">Find programmes</button></form><div role="status"></div>';
-  target.prepend(panel);panel.querySelector('form').onsubmit=async e=>{e.preventDefault();const out=panel.querySelector('[role=status]');out.textContent='Searching…';try{const r=await api('/discovery/recommendations',{method:'POST',body:JSON.stringify({interest:panel.querySelector('input').value})});out.replaceChildren();for(const p of r.recommendations){const a=document.createElement('a');a.href='#/programme/'+p.id;a.textContent=p.name+' — '+p.school;const line=document.createElement('p');line.append(a);out.append(line);}if(!r.recommendations.length)out.textContent='No matching programmes. Try another interest.';}catch{out.textContent='Recommendations unavailable.';}};
+  target.before(panel);panel.querySelector('form').onsubmit=async e=>{e.preventDefault();const out=panel.querySelector('[role=status]');out.textContent='Searching…';try{const r=await api('/discovery/recommendations',{method:'POST',body:JSON.stringify({interest:panel.querySelector('input').value})});out.replaceChildren();for(const p of r.recommendations){const a=document.createElement('a');a.href='#/programme/'+p.id;a.textContent=p.name+' — '+p.school;const line=document.createElement('p');line.append(a);out.append(line);}if(!r.recommendations.length)out.textContent='No matching programmes. Try another interest.';}catch{out.textContent='Recommendations unavailable.';}};
  }
 }
 new MutationObserver(enhanceExperience).observe(app,{childList:true,subtree:true});enhanceExperience();
