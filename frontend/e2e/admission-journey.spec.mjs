@@ -167,7 +167,15 @@ await expect(
         ).toBeVisible();
 
 
-        await firstProgramme.click();
+        await firstProgramme.evaluate(element => {
+    element.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: 'instant'
+    });
+});
+
+await firstProgramme.click();
 
 
         await expect(
